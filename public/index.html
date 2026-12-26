@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LuaPH v15 — Protege tus scripts de Roblox</title>
+  <meta name="description" content="Protege tus scripts de Roblox con Luraph (LuaPH) v15. Pega tu código o sube un archivo y descarga la versión ofuscada, difícil de desofuscar.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">LPH</span>
+        <span class="brand-name">LuaPH <span class="brand-ver">v15</span></span>
+      </div>
+      <nav class="topnav">
+        <a href="#protector">Proteger</a>
+        <a href="#como">Cómo funciona</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="hero-badge">Protección profesional para Roblox</div>
+        <h1>Protege tus scripts de Roblox con <span class="grad">LuaPH v15</span></h1>
+        <p class="hero-sub">Pega tu código o sube un archivo. Lo procesamos con Luraph v15 y te entregamos una versión ofuscada, virtualizada y difícil de desofuscar. Listo para usar en tus juegos.</p>
+        <div class="hero-stats">
+          <div class="stat"><strong>VM</strong><span>Virtualización completa</span></div>
+          <div class="stat"><strong>ENC</strong><span>Strings cifradas</span></div>
+          <div class="stat"><strong>CF</strong><span>Control flow ofuscado</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="protector" id="protector">
+      <div class="container">
+        <div class="card main-card">
+          <div class="card-head">
+            <h2>Proteger script</h2>
+            <p>Sube tu archivo <code>.lua</code> / <code>.txt</code> o pega el código directamente.</p>
+          </div>
+
+          <div class="tabs">
+            <button class="tab active" data-tab="paste">Pegar código</button>
+            <button class="tab" data-tab="file">Subir archivo</button>
+          </div>
+
+          <div class="panel" id="panel-paste">
+            <textarea id="code" spellcheck="false" placeholder="-- Pega aquí tu script de Roblox...&#10;print('Hola mundo')"></textarea>
+            <div class="textarea-foot">
+              <span id="charCount">0 caracteres</span>
+              <button class="ghost" id="clearBtn" type="button">Limpiar</button>
+            </div>
+          </div>
+
+          <div class="panel hidden" id="panel-file">
+            <div class="dropzone" id="dropzone">
+              <input type="file" id="fileInput" accept=".lua,.txt,.luau,.rbxs" hidden>
+              <div class="drop-inner">
+                <div class="drop-icon">📄</div>
+                <p><strong>Arrastra tu archivo aquí</strong> o <button class="link" id="browseBtn" type="button">explora</button></p>
+                <small>Formatos: .lua, .luau, .txt, .rbxs — hasta 50 MB</small>
+              </div>
+            </div>
+            <div class="file-info hidden" id="fileInfo">
+              <span id="uploadedFileName">archivo.lua</span>
+              <button class="ghost" id="removeFile" type="button">Quitar</button>
+            </div>
+          </div>
+
+          <div class="options-grid">
+            <div class="opt">
+              <label for="target">Plataforma objetivo</label>
+              <select id="target">
+                <option value="Roblox" selected>Roblox (Luau)</option>
+              </select>
+            </div>
+            <div class="opt">
+              <label for="fileName">Nombre del archivo</label>
+              <input type="text" id="fileName" value="protected.lua" maxlength="255">
+            </div>
+          </div>
+
+          <details class="api-details">
+            <summary>API key de Luraph (opcional si está configurada en el servidor)</summary>
+            <div class="api-body">
+              <p>Para proteger scripts necesitas una cuenta de Luraph con acceso a la API. Tu clave se guarda solo en tu navegador.</p>
+              <input type="password" id="apiKey" placeholder="Tu Luraph API key" autocomplete="off">
+              <small>Consíguela en <a href="https://lura.ph/dashboard/account" target="_blank" rel="noopener">lura.ph → Account → API Details</a>.</small>
+            </div>
+          </details>
+
+          <div class="actions">
+            <button class="primary big" id="protectBtn" type="button">
+              <span class="btn-text">Proteger script</span>
+              <span class="btn-spinner hidden" id="spinner"></span>
+            </button>
+          </div>
+
+          <div class="status hidden" id="statusBox">
+            <div class="status-row">
+              <span class="dot" id="statusDot"></span>
+              <span id="statusText">Preparando…</span>
+            </div>
+            <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+          </div>
+
+          <div class="error hidden" id="errorBox"></div>
+
+          <div class="result hidden" id="resultBox">
+            <div class="result-head">
+              <h3>Script protegido</h3>
+              <div class="result-actions">
+                <button class="ghost" id="copyBtn" type="button">Copiar</button>
+                <button class="primary" id="downloadBtn" type="button">Descargar .lua</button>
+              </div>
+            </div>
+            <textarea id="result" readonly spellcheck="false"></textarea>
+            <small class="result-note">El resultado se genera con Luraph v15. Guárdalo: los resultados expiran a las 24 h.</small>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="how" id="como">
+      <div class="container">
+        <h2>Cómo funciona</h2>
+        <div class="steps">
+          <div class="step"><span class="step-n">1</span><h3>Pega o sube</h3><p>Copia tu script o sube el archivo <code>.lua</code>.</p></div>
+          <div class="step"><span class="step-n">2</span><h3>Protege</h3><p>Enviamos tu código a Luraph v15, que lo virtualiza y cifra.</p></div>
+          <div class="step"><span class="step-n">3</span><h3>Descarga</h3><p>Obtén el script protegido listo para Roblox.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="faq" id="faq">
+      <div class="container">
+        <h2>Preguntas frecuentes</h2>
+        <details><summary>¿Qué es LuaPH v15?</summary><p>Luraph (LuaPH) v15 es la última versión del ofuscador de Lua para Roblox. Usa un motor de máquina virtual propio y cifrado de strings para hacer muy difícil la desofuscación.</p></details>
+        <details><summary>¿Necesito una cuenta de Luraph?</summary><p>Sí. La protección se hace con la API oficial de Luraph, que requiere una cuenta con acceso a la API. Puedes crearla en lura.ph.</p></details>
+        <details><summary>¿Mi código se guarda?</summary><p>No lo almacenamos. El script se envía a Luraph para procesarlo y el resultado expira en 24 horas.</p></details>
+        <details><summary>¿Qué plataformas soporta?</summary><p>Esta web está configurada para Roblox (Luau). Luraph también soporta Lua 5.1–5.4, LuaJIT, Luau y FiveM.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>Protección impulsada por <a href="https://lura.ph" target="_blank" rel="noopener">Luraph (LuaPH) v15</a>. No afiliado oficialmente.</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
