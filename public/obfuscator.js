@@ -39,16 +39,31 @@
   ];
   PROTECTED_EXTRA.forEach(n => PROTECTED.add(n));
 
-  function toBijective(n) {
+  ['continue','export','type','native','unchecked','deprecated','self','vector','number','string','boolean','any','nil','thread','userdata','table','function'].forEach(n => PROTECTED.add(n));
+
+  // Confusable alphabet for renamed identifiers
+  const CONFUSABLE_FIRST = ['I','O','l','_'];
+  const CONFUSABLE_REST = ['I','l','O','0','1','_'];
+
+  function toConfusable(n) {
+    // bijective over confusable alphabet
     let s = '';
-    while (n > 0) {
-      n--;
-      s = String.fromCharCode(97 + (n % 26)) + s;
-      n = Math.floor(n / 26);
+    let x = n;
+    while (x > 0) {
+      x--;
+      s = CONFUSABLE_REST[x % CONFUSABLE_REST.length] + s;
+      x = Math.floor(x / CONFUSABLE_REST.length);
+    }
+    // ensure first char is valid identifier start
+    if (!/^[A-Za-z_]/.test(s.charAt(0))) {
+      s = CONFUSABLE_FIRST[0] + s;
+    } else if (CONFUSABLE_REST.indexOf(s.charAt(0)) >= 0 && !/[A-Za-z_]/.test(s.charAt(0))) {
+      s = '_' + s;
     }
     return s;
   }
 
+  // ---------- Tokenizer (unchanged, proven) ----------
   function tokenize(src) {
     const tokens = [];
     const n = src.length;
@@ -88,207 +103,4 @@
       }
       if (/\d/.test(c) || (c === '.' && i+1 < n && /\d/.test(src[i+1]))) {
         let j = i;
-        while (j < n && /[0-9a-fA-FxXbBoO._eEpP]/.test(src[j])) j++;
-        while (j < n && src[j] === '_') { j++; while (j < n && /[0-9a-fA-FxXbBoO._eEpP]/.test(src[j])) j++; }
-        push('number', src.slice(i, j));
-        i = j;
-        continue;
-      }
-      if (/[A-Za-z_]/.test(c)) {
-        let j = i;
-        while (j < n && /[A-Za-z0-9_]/.test(src[j])) j++;
-        push('ident', src.slice(i, j));
-        i = j;
-        continue;
-      }
-      const three = src.slice(i, i+3);
-      const two = src.slice(i, i+2);
-      const THREE = new Set(['...','>>>']);
-      const TWO = new Set(['==','~=','<=','>=','<<','>>','//','..','::']);
-      if (THREE.has(three)) { push('op', three); i += 3; continue; }
-      if (TWO.has(two)) { push('op', two); i += 2; continue; }
-      push('op', c);
-      i += 1;
-      continue;
-    }
-    return tokens;
-  }
-
-  function parseLongBracket(src, i) {
-    const n = src.length;
-    let j = i + 1;
-    let eq = 0;
-    while (j < n && src[j] === '=') { eq++; j++; }
-    if (j >= n || src[j] !== '[') return null;
-    j++;
-    const close = ']' + '='.repeat(eq) + ']';
-    const idx = src.indexOf(close, j);
-    if (idx === -1) {
-      return { content: src.slice(j), end: n };
-    }
-    return { content: src.slice(j, idx), end: idx + close.length };
-  }
-
-  function parseString(src, i) {
-    const quote = src[i];
-    const n = src.length;
-    let j = i + 1;
-    let value = '';
-    while (j < n) {
-      const c = src[j];
-      if (c === '\\') {
-        const e = src[j+1];
-        if (/[0-9]/.test(e)) {
-          let digits = '';
-          let k = j + 1;
-          while (k < n && /[0-9]/.test(src[k]) && digits.length < 3) { digits += src[k]; k++; }
-          value += String.fromCharCode(parseInt(digits, 10) & 0xff);
-          j = k;
-          continue;
-        }
-        if (e === 'x' && /[0-9a-fA-F]/.test(src[j+2])) {
-          const hex = src.slice(j+2, j+4);
-          value += String.fromCharCode(parseInt(hex, 16));
-          j += 4;
-          continue;
-        }
-        if (e === 'u' && src[j+2] === '{') {
-          let k = j + 3;
-          let hex = '';
-          while (k < n && src[k] !== '}') { hex += src[k]; k++; }
-          const cp = parseInt(hex, 16);
-          value += String.fromCodePoint(cp);
-          j = k + 1;
-          continue;
-        }
-        switch (e) {
-          case 'n': value += '\n'; break;
-          case 't': value += '\t'; break;
-          case 'r': value += '\r'; break;
-          case 'v': value += '\v'; break;
-          case 'a': value += '\x07'; break;
-          case 'b': value += '\b'; break;
-          case 'f': value += '\f'; break;
-          case '\\': value += '\\'; break;
-          case '"': value += '"'; break;
-          case "'": value += "'"; break;
-          case 'z':
-            j++;
-            while (j < n && /\s/.test(src[j])) j++;
-            continue;
-          default: value += e; break;
-        }
-        j += 2;
-        continue;
-      }
-      if (c === quote) {
-        return { value, end: j + 1 };
-      }
-      if (c === '\n') {
-        return { value, end: j };
-      }
-      value += c;
-      j++;
-    }
-    return { value, end: j };
-  }
-
-  function utf8Bytes(s) {
-    const bytes = [];
-    for (let i = 0; i < s.length; i++) {
-      let cp = s.codePointAt(i);
-      if (cp > 0xffff) i++;
-      if (cp < 0x80) bytes.push(cp);
-      else if (cp < 0x800) { bytes.push(0xc0 | (cp >> 6)); bytes.push(0x80 | (cp & 0x3f)); }
-      else if (cp < 0x10000) { bytes.push(0xe0 | (cp >> 12)); bytes.push(0x80 | ((cp >> 6) & 0x3f)); bytes.push(0x80 | (cp & 0x3f)); }
-      else { bytes.push(0xf0 | (cp >> 18)); bytes.push(0x80 | ((cp >> 12) & 0x3f)); bytes.push(0x80 | ((cp >> 6) & 0x3f)); bytes.push(0x80 | (cp & 0x3f)); }
-    }
-    return bytes;
-  }
-
-  function obfuscate(src, opts) {
-    opts = opts || {};
-    const key = (opts.key != null) ? (opts.key & 0xff) : (Math.floor(Math.random() * 254) + 1);
-
-    const tokens = tokenize(src);
-
-    const renameMap = new Map();
-    let nameCounter = 1;
-    function newName() {
-      while (true) {
-        const name = toBijective(nameCounter++);
-        if (!KEYWORDS.has(name) && !PROTECTED.has(name)) return name;
-      }
-    }
-    function getRename(name) {
-      if (KEYWORDS.has(name) || PROTECTED.has(name)) return name;
-      if (!renameMap.has(name)) renameMap.set(name, newName());
-      return renameMap.get(name);
-    }
-
-    function shouldRename(tokIndex) {
-      const tok = tokens[tokIndex];
-      if (tok.type !== 'ident') return false;
-      const name = tok.value;
-      if (KEYWORDS.has(name) || PROTECTED.has(name)) return false;
-      let prev = null;
-      for (let k = tokIndex - 1; k >= 0; k--) { prev = tokens[k]; break; }
-      if (prev && (prev.value === '.' || prev.value === ':')) return false;
-      let next = null;
-      for (let k = tokIndex + 1; k < tokens.length; k++) { next = tokens[k]; break; }
-      if (prev && (prev.value === '{' || prev.value === ',') && next && next.value === '=') return false;
-      return true;
-    }
-
-    const outParts = [];
-    outParts.push('local function __d(s) local r={} for i=1,#s do r[i]=string.char((string.byte(s,i)-' + key + '+256)%256) end return table.concat(r) end');
-
-    function encodeStrLiteral(s) {
-      const bytes = utf8Bytes(s);
-      let esc = '"';
-      for (let b of bytes) {
-        const enc = (b + key) % 256;
-        esc += '\\' + String(enc).padStart(3, '0');
-      }
-      esc += '"';
-      return '__d(' + esc + ')';
-    }
-
-    const codeTokens = [];
-    const nlFlags = [];
-    for (let idx = 0; idx < tokens.length; idx++) {
-      const t = tokens[idx];
-      if (t.type === 'string') {
-        codeTokens.push(encodeStrLiteral(t.value));
-      } else if (t.type === 'ident') {
-        if (shouldRename(idx)) {
-          codeTokens.push(getRename(t.value));
-        } else {
-          codeTokens.push(t.value);
-        }
-      } else {
-        codeTokens.push(t.value);
-      }
-      nlFlags.push(!!t.nlBefore);
-    }
-
-    let code = '';
-    for (let idx = 0; idx < codeTokens.length; idx++) {
-      const cur = codeTokens[idx];
-      const prev = idx > 0 ? codeTokens[idx-1] : null;
-      if (idx > 0) {
-        if (nlFlags[idx]) {
-          code += '\n';
-        } else if (prev && /^[A-Za-z0-9_]/.test(prev) && /^[A-Za-z0-9_]/.test(cur)) {
-          code += ' ';
-        }
-      }
-      code += cur;
-    }
-
-    const result = outParts.join('\n') + '\n' + code;
-    return { code: result, key };
-  }
-
-  global.LuaObfuscator = { obfuscate };
-})(typeof window !== 'undefined' ? window : (typeof global !== 'undefined' ? global : this));
+        if (src[j]
