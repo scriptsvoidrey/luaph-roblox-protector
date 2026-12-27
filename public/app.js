@@ -2,18 +2,8 @@ const $ = (id) => document.getElementById(id);
 
 const state = {
   code: '',
-  fileName: 'protected.lua',
-  jobId: null,
-  apiKey: localStorage.getItem('lph_api_key') || ''
+  fileName: 'protected.lua'
 };
-
-// Init API key field
-const apiKeyInput = $('apiKey');
-apiKeyInput.value = state.apiKey;
-apiKeyInput.addEventListener('input', () => {
-  state.apiKey = apiKeyInput.value.trim();
-  localStorage.setItem('lph_api_key', state.apiKey);
-});
 
 // Tabs
 document.querySelectorAll('.tab').forEach((t) => {
@@ -67,7 +57,7 @@ function handleFile(f) {
     state.code = String(reader.result || '');
     codeArea.value = state.code;
     $('charCount').textContent = state.code.length.toLocaleString() + ' caracteres';
-    $('fileName').value = f.name.replace(/\.[^.]+$/, '') + '.lua' || 'protected.lua';
+    $('fileName').value = (f.name.replace(/\.[^.]+$/, '') || 'protected') + '.lua';
     state.fileName = f.name;
     $('uploadedFileName').textContent = f.name;
     $('fileInfo').classList.remove('hidden');
@@ -99,7 +89,7 @@ function hideError() { $('errorBox').classList.add('hidden'); }
 function setProgress(pct) { $('progressBar').style.width = Math.max(0, Math.min(100, pct)) + '%'; }
 
 // Protect
-$('protectBtn').addEventListener('click', async () => {
+$('protectBtn').addEventListener('click', () => {
   hideError();
   $('resultBox').classList.add('hidden');
 
@@ -108,68 +98,21 @@ $('protectBtn').addEventListener('click', async () => {
     showError('Pega tu código o sube un archivo primero.');
     return;
   }
-  const apiKey = state.apiKey;
-  // API key may be configured server-side; still send if present
   const fileName = $('fileName').value.trim() || 'protected.lua';
 
   const btn = $('protectBtn');
   btn.disabled = true;
   $('spinner').classList.remove('hidden');
-  $('btn-text') && ($('btn-text').textContent = 'Protegiendo…');
   document.querySelector('.btn-text').textContent = 'Protegiendo…';
 
-  showStatus('Conectando con Luraph v15…', true);
-  setProgress(10);
+  showStatus('Ofuscando localmente…', true);
+  setProgress(20);
 
   try {
-    const res = await fetch('/api/obfuscate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ script: code, fileName, apiKey })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Error al iniciar la protección.');
-
-    state.jobId = data.jobId;
-    setProgress(25);
-    showStatus('Trabajo creado (' + (data.version || 'v15') + '). Procesando…', true);
-
-    // Poll status
-    let done = false;
-    let attempts = 0;
-    const maxAttempts = 90;
-    while (!done && attempts < maxAttempts) {
-      attempts++;
-      await sleep(2000);
-      try {
-        const sRes = await fetch('/api/status/' + encodeURIComponent(state.jobId), {
-          headers: { 'X-Luraph-Key': apiKey }
-        });
-        const sData = await sRes.json();
-        if (!sRes.ok) throw new Error(sData.error || 'Error de estado');
-        if (sData.error) throw new Error(sData.error);
-        // completed if no error field and status ok
-        done = true;
-      } catch (e) {
-        // retry on transient errors
-        if (attempts >= maxAttempts) throw e;
-        showStatus('Procesando… (' + attempts + ')', true);
-      }
-    }
-    if (!done) throw new Error('Tiempo de espera agotado.');
-
+    setProgress(40);
+    const out = (window.LuaObfuscator || globalThis.LuaObfuscator).obfuscate(code);
     setProgress(80);
-    showStatus('Descargando resultado…', true);
-
-    // Download
-    const dRes = await fetch('/api/download/' + encodeURIComponent(state.jobId), {
-      headers: { 'X-Luraph-Key': apiKey }
-    });
-    if (!dRes.ok) {
-      const t = await dRes.text();
-      throw new Error(t || 'Error al descargar');
-    }
-    const text = await dRes.text();
+    const text = out.code;
     $('result').value = text;
     $('resultBox').classList.remove('hidden');
 
@@ -178,7 +121,6 @@ $('protectBtn').addEventListener('click', async () => {
     $('statusDot').style.background = 'var(--ok)';
     $('statusDot').style.boxShadow = '0 0 8px var(--ok)';
 
-    // wire download button
     $('downloadBtn').onclick = () => {
       const blob = new Blob([text], { type: 'text/x-lua' });
       const url = URL.createObjectURL(blob);
@@ -207,5 +149,3 @@ $('copyBtn').addEventListener('click', async () => {
     setTimeout(() => ($('copyBtn').textContent = 'Copiar'), 1500);
   } catch {}
 });
-
-function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
